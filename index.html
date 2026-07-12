@@ -271,6 +271,28 @@ header h1 span { color: #fbbf24; }
   font-size: 0.9rem; color: #9ca3af; cursor: pointer;
 }
 
+.unlock-overlay {
+  display: none;
+  position: fixed; inset: 0; z-index: 2000;
+  background: #0f172a;
+  flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; text-align: center; padding: 24px;
+}
+.unlock-overlay.visible { display: flex; }
+.unlock-emoji { font-size: 3.5rem; }
+.unlock-name  { color: white; font-size: 1.25rem; font-weight: 800; }
+.unlock-hint  { color: #94a3b8; font-size: 0.9rem; margin-bottom: 10px; }
+.btn-unlock {
+  padding: 15px 30px; border: none; border-radius: 14px;
+  background: white; color: #0f172a;
+  font-size: 1.05rem; font-weight: 800; cursor: pointer;
+  box-shadow: 0 4px 20px rgba(255,255,255,0.15);
+}
+.btn-unlock-pass {
+  background: none; border: none; color: #64748b;
+  font-size: 0.9rem; text-decoration: underline; cursor: pointer; margin-top: 8px;
+}
+
 .login-link {
   margin-top: 14px;
   font-size: 0.85rem;
@@ -1006,6 +1028,15 @@ header h1 span { color: #fbbf24; }
     <button class="btn-faceid-enable" onclick="registerFaceID()">✅ Activer Face ID</button>
     <button class="btn-faceid-skip" onclick="skipFaceID()">Plus tard</button>
   </div>
+</div>
+
+<!-- ════ ÉCRAN DE VERROUILLAGE (reconnaissance faciale au démarrage) ════ -->
+<div id="unlock-overlay" class="unlock-overlay">
+  <div class="unlock-emoji">🔒</div>
+  <div class="unlock-name" id="unlock-name"></div>
+  <div class="unlock-hint">L'application est verrouillée</div>
+  <button class="btn-unlock" onclick="unlockWithFaceID()">🔓 Déverrouiller avec Face ID</button>
+  <button class="btn-unlock-pass" onclick="hideUnlockOverlay()">Utiliser mon mot de passe</button>
 </div>
 
 <!-- ════ ÉCRAN INSCRIPTION ════ -->
@@ -2092,22 +2123,26 @@ async function registerFaceID() {
   }
 }
 
-// Au démarrage : lance automatiquement la reconnaissance faciale si elle est activée sur cet appareil
+// Au démarrage : écran de verrouillage + reconnaissance faciale automatique si activée sur cet appareil
 let faceIDAutoDone = false;
+function hideUnlockOverlay() {
+  document.getElementById('unlock-overlay').classList.remove('visible');
+}
+async function unlockWithFaceID() {
+  await loginWithFaceID();
+  if (currentUser) hideUnlockOverlay();
+}
 async function autoFaceID() {
   if (faceIDAutoDone) return;
   if (!window.PublicKeyCredential) return;
   const lastUser = localStorage.getItem('wa_last_user');
   if (!lastUser || !localStorage.getItem('wa_cred_' + lastUser)) return;
   faceIDAutoDone = true;
-  const btn = document.getElementById('btn-faceid');
-  const oldText = btn ? btn.textContent : '';
-  if (btn) btn.textContent = '🔒 Reconnaissance faciale en cours…';
-  try {
-    await loginWithFaceID();
-  } finally {
-    if (btn && !currentUser) btn.textContent = oldText;
-  }
+  document.getElementById('unlock-name').textContent = lastUser;
+  document.getElementById('unlock-overlay').classList.add('visible');
+  // Tentative automatique — si le téléphone exige un toucher (iPhone), l'écran de
+  // verrouillage reste affiché et le bouton Déverrouiller prend le relais
+  await unlockWithFaceID();
 }
 
 function showFaceIDBanner() {
