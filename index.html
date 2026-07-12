@@ -2131,7 +2131,10 @@ async function registerFaceID() {
           { type: 'public-key', alg: -7 },
           { type: 'public-key', alg: -257 },
         ],
-        authenticatorSelection: { userVerification: 'required', residentKey: 'preferred' },
+        // authenticatorAttachment 'platform' : impose le capteur intégré (Face ID / empreinte)
+        // au lieu d'un gestionnaire tiers comme Microsoft Authenticator qui refuse les clés non-Microsoft
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+        hints: ['client-device'],
         timeout: 60000,
       }
     });
