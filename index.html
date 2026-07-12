@@ -292,6 +292,10 @@ header h1 span { color: #fbbf24; }
   background: none; border: none; color: #64748b;
   font-size: 0.9rem; text-decoration: underline; cursor: pointer; margin-top: 8px;
 }
+.unlock-error {
+  display: none; color: #fca5a5; font-size: 0.9rem; font-weight: 600;
+  max-width: 320px; line-height: 1.4;
+}
 
 .login-link {
   margin-top: 14px;
@@ -1035,6 +1039,7 @@ header h1 span { color: #fbbf24; }
   <div class="unlock-emoji">🔒</div>
   <div class="unlock-name" id="unlock-name"></div>
   <div class="unlock-hint">L'application est verrouillée</div>
+  <div class="unlock-error" id="unlock-error"></div>
   <button class="btn-unlock" onclick="unlockWithFaceID()">🔓 Déverrouiller avec Face ID</button>
   <button class="btn-unlock-pass" onclick="hideUnlockOverlay()">Utiliser mon mot de passe</button>
 </div>
@@ -2043,6 +2048,19 @@ function checkFaceIDAvailable() {
   }
 }
 
+// Affiche une erreur Face ID au bon endroit : sur l'écran de verrouillage s'il est visible, sinon sur l'écran de connexion
+function showFaceIDError(msg) {
+  const unlockErr = document.getElementById('unlock-error');
+  const overlay   = document.getElementById('unlock-overlay');
+  if (overlay && overlay.classList.contains('visible') && unlockErr) {
+    unlockErr.textContent = msg;
+    unlockErr.style.display = 'block';
+  }
+  const errEl = document.getElementById('login-error');
+  errEl.textContent = msg;
+  errEl.style.display = 'block';
+}
+
 async function loginWithFaceID() {
   const lastUser = localStorage.getItem('wa_last_user');
   const credId   = lastUser ? localStorage.getItem('wa_cred_' + lastUser) : null;
@@ -2067,8 +2085,19 @@ async function loginWithFaceID() {
     });
     const data = await r.json();
     if (!r.ok) {
-      errEl.textContent = data.error || 'Face ID non reconnu.';
-      errEl.style.display = 'block';
+      if (r.status === 401) {
+        // Le serveur ne connaît plus cet appareil (icône réinstallée, données effacées…) :
+        // on repart proprement sur le mot de passe et on proposera de réactiver Face ID
+        localStorage.removeItem('wa_cred_' + lastUser);
+        localStorage.removeItem('wa_last_user');
+        localStorage.removeItem('wa_skip_' + lastUser);
+        hideUnlockOverlay();
+        const btn = document.getElementById('btn-faceid');
+        if (btn) btn.style.display = 'none';
+        showFaceIDError('Face ID n\'est plus reconnu sur cet appareil. Connecte-toi avec ton mot de passe, puis réactive Face ID.');
+        return;
+      }
+      showFaceIDError(data.error || 'Face ID non reconnu.');
       return;
     }
     errEl.style.display = 'none';
@@ -2079,8 +2108,7 @@ async function loginWithFaceID() {
     goHome();
   } catch(e) {
     if (e.name !== 'NotAllowedError') {
-      errEl.textContent = 'Erreur Face ID — utilise ton mot de passe.';
-      errEl.style.display = 'block';
+      showFaceIDError('Erreur Face ID — utilise ton mot de passe.');
     }
   }
 }
@@ -2117,6 +2145,9 @@ async function registerFaceID() {
       localStorage.setItem('wa_cred_' + currentUser.user, credId);
       localStorage.setItem('wa_last_user', currentUser.user);
       alert('✅ Face ID activé ! La prochaine fois, un seul regard suffit. 🔒');
+    } else {
+      const data = await r.json().catch(() => ({}));
+      alert('⚠️ Activation Face ID impossible : ' + (data.error || 'erreur serveur (' + r.status + ')') + '\nRéessaie plus tard depuis l\'accueil.');
     }
   } catch(e) {
     if (e.name !== 'NotAllowedError') alert('Impossible d\'activer Face ID. Réessaie plus tard.');

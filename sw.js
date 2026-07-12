@@ -1,5 +1,5 @@
 // Service Worker — Code de la route du Papounet
-const CACHE = 'code-papounet-v5';
+const CACHE = 'code-papounet-v6';
 
 const PRECACHE = [
   '/',
