@@ -2092,6 +2092,24 @@ async function registerFaceID() {
   }
 }
 
+// Au démarrage : lance automatiquement la reconnaissance faciale si elle est activée sur cet appareil
+let faceIDAutoDone = false;
+async function autoFaceID() {
+  if (faceIDAutoDone) return;
+  if (!window.PublicKeyCredential) return;
+  const lastUser = localStorage.getItem('wa_last_user');
+  if (!lastUser || !localStorage.getItem('wa_cred_' + lastUser)) return;
+  faceIDAutoDone = true;
+  const btn = document.getElementById('btn-faceid');
+  const oldText = btn ? btn.textContent : '';
+  if (btn) btn.textContent = '🔒 Reconnaissance faciale en cours…';
+  try {
+    await loginWithFaceID();
+  } finally {
+    if (btn && !currentUser) btn.textContent = oldText;
+  }
+}
+
 function showFaceIDBanner() {
   if (!window.PublicKeyCredential) return;
   if (!currentUser) return;
@@ -2740,6 +2758,7 @@ async function submitScore() {
 // ════════════════════════════════════════════
 show('screen-login');
 checkFaceIDAvailable();
+window.addEventListener('load', () => setTimeout(autoFaceID, 400));
 
 // ── SERVICE WORKER (PWA) ──
 if ('serviceWorker' in navigator) {
