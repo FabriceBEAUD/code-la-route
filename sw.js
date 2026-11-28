@@ -1,5 +1,5 @@
 // Service Worker — Code de la route du Papounet
-const CACHE = 'code-papounet-v7';
+const CACHE = 'code-papounet-v8';
 
 const PRECACHE = [
   '/',
@@ -32,6 +32,7 @@ self.addEventListener('fetch', e => {
   // API leaderboard → toujours réseau (pas de cache)
   if (url.pathname.startsWith('/api/')) {
     e.respondWith(fetch(e.request).catch(() => new Response(JSON.stringify({ error: 'Hors-ligne' }), {
+      status: 503,
       headers: { 'Content-Type': 'application/json' }
     })));
     return;

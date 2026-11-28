@@ -46,11 +46,8 @@ export default async function handler(req, res) {
 
   // ── GET : classement complet ──
   if (req.method === 'GET') {
-    // ?reset=true : vider toutes les données (admin)
-    if (req.query?.reset === 'true') {
-      await upstash(url, token, ['DEL', KEY]);
-      return res.status(200).json({ ok: true, message: 'Classement réinitialisé.' });
-    }
+    if (req.query?.reset === 'true')
+      return res.status(405).json({ error: 'Réinitialisation indisponible.' });
     try {
       const raw  = await kvGet(url, token);
       // Filtrer les entrées sans nom valide
@@ -67,11 +64,15 @@ export default async function handler(req, res) {
   if (req.method === 'POST') {
     // Lire le body (Vercel parse automatiquement JSON)
     const body = req.body || {};
-    const { user, nom, xp, bestScore, gamesPlayed, bestStreak } = body;
+    const { user, nom, xp, bestScore, bestStreak } = body;
 
-    if (!user || !nom || nom === 'undefined') {
-      return res.status(400).json({ error: `Données invalides: user=${user}, nom=${nom}` });
+    if (typeof user !== 'string' || !/^[a-z0-9]{2,64}$/.test(user) ||
+        typeof nom !== 'string' || !nom.trim() || nom.length > 120 || nom === 'undefined') {
+      return res.status(400).json({ error: 'Données invalides.' });
     }
+
+    if (![xp, bestScore, bestStreak].every(value => Number.isSafeInteger(value) && value >= 0))
+      return res.status(400).json({ error: 'Score invalide.' });
 
     try {
       const data     = await kvGet(url, token);

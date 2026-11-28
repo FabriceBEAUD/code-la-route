@@ -1175,11 +1175,6 @@ header h1 span { color: #fbbf24; }
     <button class="btn-lb-back" onclick="goHome()" style="flex:1">← Retour</button>
     <button class="btn-lb-back" onclick="showLeaderboard()" style="flex:1">🔄 Rafraîchir</button>
   </div>
-  <div id="lb-admin" style="display:none;margin-top:10px;text-align:center">
-    <button onclick="resetLeaderboard()" style="background:none;border:none;color:#ef4444;font-size:0.75rem;cursor:pointer;text-decoration:underline">
-      🗑️ Réinitialiser le classement (admin)
-    </button>
-  </div>
 </div>
 
 <!-- ════ ÉCRAN QUIZ ════ -->
@@ -2264,7 +2259,11 @@ async function loadAdminPanel() {
   const errEl = document.getElementById('admin-error');
   errEl.style.display = 'none';
   try {
-    const r = await fetch(`/api/auth?action=codes&adminPass=${encodeURIComponent(pass)}`);
+    const r = await fetch('/api/auth?action=codes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adminPass: pass }),
+    });
     const data = await r.json();
     if (!r.ok) { errEl.textContent = data.error; errEl.style.display = 'block'; return; }
     document.getElementById('admin-panel').style.display = 'block';
@@ -2275,6 +2274,12 @@ async function loadAdminPanel() {
   }
 }
 
+function escapeHTML(value) {
+  const element = document.createElement('span');
+  element.textContent = String(value);
+  return element.innerHTML;
+}
+
 function renderCodeList(codes) {
   const list = document.getElementById('code-list');
   const entries = Object.entries(codes).sort((a,b) => new Date(b[1].createdAt) - new Date(a[1].createdAt));
@@ -2282,12 +2287,12 @@ function renderCodeList(codes) {
   list.innerHTML = entries.map(([code, info]) => `
     <div class="code-item">
       <div>
-        <div class="code-val">${code}</div>
-        ${info.label ? `<div style="font-size:0.75rem;color:#6b7280">${info.label}</div>` : ''}
+        <div class="code-val">${escapeHTML(code)}</div>
+        ${info.label ? `<div style="font-size:0.75rem;color:#6b7280">${escapeHTML(info.label)}</div>` : ''}
       </div>
       <div>
         ${info.used
-          ? `<div class="code-status-used">✗ Utilisé par ${info.usedBy || '?'}</div>`
+          ? `<div class="code-status-used">✗ Utilisé par ${escapeHTML(info.usedBy || '?')}</div>`
           : `<div class="code-status-free">✓ Disponible</div>`}
       </div>
     </div>`).join('');
@@ -2719,20 +2724,10 @@ function showStreakPopup() {
 // ════════════════════════════════════════════
 const RANK_MEDALS = ['🥇','🥈','🥉','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣','🔟'];
 
-async function resetLeaderboard() {
-  if (!confirm('Effacer tous les scores ? Cette action est irréversible.')) return;
-  await fetch('/api/leaderboard?reset=true');
-  showLeaderboard();
-}
-
 async function showLeaderboard() {
   show('screen-leaderboard');
   document.getElementById('lb-list').innerHTML = '<div class="lb-loading">Chargement… ⏳</div>';
   document.getElementById('lb-sync-status').textContent = '';
-  // Bouton reset visible uniquement pour Papounet
-  document.getElementById('lb-admin').style.display =
-    currentUser && currentUser.user === 'papounet' ? 'block' : 'none';
-
   try {
     const res = await fetch('/api/leaderboard');
     if (!res.ok) throw new Error('API indisponible');
@@ -2775,13 +2770,13 @@ async function showLeaderboard() {
       return `
         <div class="lb-row ${rankClass} ${meClass}">
           <div class="lb-rank">${RANK_MEDALS[i] || (i+1)}</div>
-          <div class="lb-avatar">${entry.avatar}</div>
+          <div class="lb-avatar">${escapeHTML(entry.avatar)}</div>
           <div class="lb-info">
-            <div class="lb-name">${entry.nom}${isMe ? ' <span style="font-size:0.75rem;color:#2563eb">(moi)</span>' : ''}</div>
-            <div class="lb-sub">🎮 ${entry.gamesPlayed} parties · 🔥 Série max ${entry.bestStreak} · 📅 ${lastPlayed}</div>
+            <div class="lb-name">${escapeHTML(entry.nom)}${isMe ? ' <span style="font-size:0.75rem;color:#2563eb">(moi)</span>' : ''}</div>
+            <div class="lb-sub">🎮 ${escapeHTML(entry.gamesPlayed)} parties · 🔥 Série max ${escapeHTML(entry.bestStreak)} · 📅 ${lastPlayed}</div>
           </div>
           <div class="lb-xp">
-            <div class="xp-num">⭐ ${entry.xp}</div>
+            <div class="xp-num">⭐ ${escapeHTML(entry.xp)}</div>
             <div class="xp-label">XP total</div>
           </div>
         </div>`;
